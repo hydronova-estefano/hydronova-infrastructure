@@ -1,0 +1,7 @@
+Telemetry Microservice: contains all the telemetry from the different devices, status, and all the data that is collected by the esp32
+
+Device Service: contains all the information about the ESP32 devices, sensors, utilities, customers, capacities, etc.
+
+Notification Service: includes all the logic that determinate what happen when an event is triggered (like push notifications, esp32 is on, water level low, etc) this services will have more responsibility in the future.
+
+Fake ESP32: this services gonna simulate the interaction of the ESP32 with the architecture from the esp32 devices.

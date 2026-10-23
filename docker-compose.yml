@@ -1,0 +1,110 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: hydroponics-postgres
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_USER: "${POSTGRES_USER:?POSTGRES_USER is required}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"
+      POSTGRES_DB: "${POSTGRES_DB:-hydroponics}"
+
+    ports:
+      - "127.0.0.1:5432:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:?POSTGRES_USER is required} -d ${POSTGRES_DB:-hydroponics}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  device-service:
+    build:
+      context: ./DeviceService
+      dockerfile: Dockerfile
+    ports:
+      - "5104:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: "http://0.0.0.0:8080"
+      Database__Host: postgres
+      Database__Port: "5432"
+      Database__Name: "${DEVICE_DB_NAME:-devices_db}"
+      Database__Username: "${DEVICE_DB_USERNAME:?DEVICE_DB_USERNAME is required}"
+      Database__Password: "${DEVICE_DB_PASSWORD:?DEVICE_DB_PASSWORD is required}"
+      AdminAccess__Password: "${DEVICE_ADMIN_PASSWORD:?DEVICE_ADMIN_PASSWORD is required}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  telemetry-service:
+    build:
+      context: ./TelemetryService
+      dockerfile: Dockerfile
+    ports:
+      - "5000:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: "http://0.0.0.0:8080"
+      Database__Host: postgres
+      Database__Port: "5432"
+      Database__Name: "${TELEMETRY_DB_NAME:-telemetry_db}"
+      Database__Username: "${TELEMETRY_DB_USERNAME:?TELEMETRY_DB_USERNAME is required}"
+      Database__Password: "${TELEMETRY_DB_PASSWORD:?TELEMETRY_DB_PASSWORD is required}"
+      DeviceAuth__BaseUrl: "http://device-service:8080"
+      DeviceAuth__TimeoutSeconds: "10"
+      DeviceAuth__CacheMinutes: "30"
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      device-service:
+        condition: service_started
+
+  frontend-user-spa:
+    build:
+      context: ./FrontendUserSPA
+      dockerfile: Dockerfile
+    ports:
+      - "5501:8080"
+
+  admin-user-spa:
+    build:
+      context: ./FrontendAdminSPA
+      dockerfile: Dockerfile
+    ports:
+      - "5500:80"
+    environment:
+      VITE_DEVICE_API_URL: "http://0.0.0.0:5104"
+
+  worker-telemetry-aggregator:
+    build:
+      context: ./WorkerTelemetryAgregates
+      dockerfile: Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Database__Host: postgres
+      Database__Port: "5432"
+      Database__Name: "${TELEMETRY_DB_NAME:-telemetry_db}"
+      Database__Username: "${TELEMETRY_DB_USERNAME:?TELEMETRY_DB_USERNAME is required}"
+      Database__Password: "${TELEMETRY_DB_PASSWORD:?TELEMETRY_DB_PASSWORD is required}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: hydroponics-cloudflared
+    restart: unless-stopped
+
+    command:
+      - tunnel
+      - --no-autoupdate
+      - --url
+      - http://device-service:8080
+
+volumes:
+  postgres_data:

@@ -1,0 +1,33 @@
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# IDE and operating system
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Build outputs and dependencies
+**/bin/
+**/obj/
+**/artifacts/
+**/node_modules/
+**/.expo/
+**/.pio/
+**/.venv/
+**/__pycache__/
+**/dist/
+**/coverage/
+
+# Applications are published as independent repositories
+/DeviceService/
+/TelemetryService/
+/WorkerTelemetryAgregates/
+/FrontendAdminSPA/
+/FrontendUserSPA/
+/hydroponic-client-app/
+/esp32-firmware/
+/python-fake-esp32/
