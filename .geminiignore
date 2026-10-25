@@ -1,0 +1,74 @@
+# ==========================================
+# Gemini & AI Assistant Ignore Rules (Workspace Root)
+# ==========================================
+
+# Dependencies & Package Managers
+**/node_modules/
+**/.pnp
+**/.pnp.js
+**/.yarn/
+**/package-lock.json
+**/yarn.lock
+**/pnpm-lock.yaml
+**/vendor/
+**/.venv/
+**/__pycache__/
+
+# Build & Compilation Outputs
+**/.next/
+**/out/
+**/build/
+**/dist/
+**/coverage/
+**/.turbo/
+**/.cache/
+**/bin/
+**/obj/
+**/artifacts/
+**/.pio/
+**/.expo/
+**/.gradle/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+**/*.pem
+**/*.key
+**/*.cert
+
+# Logs & Debugging
+**/*.log
+**/npm-debug.log*
+**/yarn-debug.log*
+**/yarn-error.log*
+**/.pnpm-debug.log*
+
+# Static & Media Assets
+**/*.png
+**/*.jpg
+**/*.jpeg
+**/*.gif
+**/*.svg
+**/*.ico
+**/*.webp
+**/*.avif
+**/*.mp4
+**/*.webm
+**/*.pdf
+**/*.zip
+**/*.tar.gz
+**/*.woff
+**/*.woff2
+**/*.ttf
+**/*.eot
+
+# Git, IDE & OS metadata
+.git/
+.vs/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+**/*.tsbuildinfo
+**/next-env.d.ts

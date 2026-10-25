@@ -5,6 +5,10 @@ publica como un repositorio independiente y debe clonarse como carpeta hermana
 con el nombre indicado en el `docker-compose.yml` para conservar sus contextos
 de compilación.
 
+`hydronova-api-gateway` es el único backend publicado por el Compose raíz.
+DeviceService y TelemetryService solamente exponen el puerto `8080` dentro de la
+red privada de Docker. Cloudflared también apunta exclusivamente al gateway.
+
 ## Configuración local completa
 
 El `docker-compose.yml` raíz carga automáticamente el archivo `.env` ubicado
@@ -19,6 +23,14 @@ Copy-Item .env.example .env
 # Completa los valores vacíos en .env.
 docker compose config
 docker compose up --build -d
+```
+
+El gateway queda disponible localmente en `http://localhost:8080`. Para depurar
+los servicios internos directamente desde el host, añade el archivo de
+desarrollo:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build -d
 ```
 
 El Compose falla de forma explícita si falta una credencial obligatoria.
@@ -52,6 +64,11 @@ versionarse. Los `.env` con valores reales nunca deben añadirse a Git.
 Los frontends y la aplicación móvil ya incluyen sus propios ejemplos. Las
 variables `VITE_*` y `EXPO_PUBLIC_*` son configuración pública incluida en el
 bundle y no deben utilizarse para contraseñas o API keys.
+
+El gateway usa `AUTH_MODE=Clerk`: valida los session tokens enviados por mobile
+y FrontendUserSPA, y deriva `ownerUserId` del claim firmado `sub`.
+`CLERK_AUTHORITY` es obligatorio; `CLERK_AUDIENCE` y la validación de `azp` son
+opcionales para los session tokens predeterminados de Clerk.
 
 El firmware ESP32 no consume variables de Docker. Sus credenciales se
 aprovisionan por BLE o mediante su configuración local ignorada.
