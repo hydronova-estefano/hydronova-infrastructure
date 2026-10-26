@@ -18,10 +18,10 @@ services:
     build:
       context: ./FrontendAdminSPA
       dockerfile: Dockerfile
+      args:
+        VITE_DEVICE_API_URL: "${VITE_DEVICE_API_URL:-http://localhost:8080}"
     ports:
       - "5500:80"
-    environment:
-      VITE_DEVICE_API_URL: "http://0.0.0.0:5104"
 
   postgres:
     image: postgres:17
@@ -32,12 +32,15 @@ services:
       POSTGRES_USER: "${POSTGRES_USER:?POSTGRES_USER is required}"
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"
       POSTGRES_DB: "${POSTGRES_DB:-hydroponics}"
+      DEVICE_DB_NAME: "${DEVICE_DB_NAME:-devices_db}"
+      TELEMETRY_DB_NAME: "${TELEMETRY_DB_NAME:-telemetry_db}"
 
     ports:
       - "127.0.0.1:5432:5432"
 
     volumes:
-      - ${POSTGRES_DATA_PATH}:/var/lib/postgresql/data
+      - ${POSTGRES_DATA_PATH:-postgres_data}:/var/lib/postgresql/data
+      - ./infraestructure/postgres-init:/docker-entrypoint-initdb.d:ro
 
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:?POSTGRES_USER is required} -d ${POSTGRES_DB:-hydroponics}"]
@@ -103,6 +106,8 @@ services:
       Auth__Clerk__Authority: "${CLERK_AUTHORITY:?CLERK_AUTHORITY is required}"
       Auth__Clerk__Audience: "${CLERK_AUDIENCE:-}"
       Auth__Clerk__AuthorizedParty: "${CLERK_AUTHORIZED_PARTIES:-}"
+      AdminAccess__Password: "${DEVICE_ADMIN_PASSWORD:?DEVICE_ADMIN_PASSWORD is required}"
+      CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS:-*}"
       Cors__AllowedOrigins__0: "${GATEWAY_CORS_ORIGIN_0:-http://localhost:5173}"
       Cors__AllowedOrigins__1: "${GATEWAY_CORS_ORIGIN_1:-http://localhost:5501}"
       ReverseProxy__Clusters__device-service__Destinations__primary__Address: "http://device-service:8080/"
@@ -127,6 +132,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      telemetry-service:
+        condition: service_started
 
   caddy:
     image: caddy:2-alpine
@@ -146,7 +153,7 @@ services:
       - caddy_config:/config
 
     environment:
-      API_DOMAIN: "${API_DOMAIN:?API_DOMAIN is required}"
+      API_DOMAIN: "${API_DOMAIN:-localhost}"
 
     depends_on:
       - api-gateway
