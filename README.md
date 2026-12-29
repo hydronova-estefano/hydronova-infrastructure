@@ -64,8 +64,9 @@ prod/
 ```
 
 El archivo `.env` vive en `prod/.env`, fuera de Git. El Compose para VPS usa
-contextos relativos a `hydronova-infrastructure` y conserva PostgreSQL en un
-volumen Docker persistente.
+contextos relativos a `hydronova-infrastructure` y monta el directorio existente
+`prod/postgres` como almacenamiento de PostgreSQL. Así reutiliza los datos que ya
+estaban en el VPS.
 
 El Compose de VPS despliega PostgreSQL, DeviceService, TelemetryService, el API
 Gateway, el worker horario y Cloudflared. No construye los frontends, porque no
@@ -80,6 +81,23 @@ git remote set-url origin git@github.com:hydronova-estefano/hydronova-infrastruc
 git pull --ff-only origin main
 bash deploy-vps.sh
 ```
+
+En una instalación que ya tenga un contenedor PostgreSQL llamado
+`hydroponics-postgres`, primero actualiza el checkout para recibir el Compose
+que monta `../postgres`, y luego detén y elimina solo el contenedor antiguo.
+Los datos permanecen en el directorio montado `prod/postgres`:
+
+```bash
+cd ~/srv/hydronova/prod/hydronova-infrastructure
+git pull --ff-only origin main
+docker stop hydroponics-postgres
+docker rm hydroponics-postgres
+bash ./deploy-vps.sh
+```
+
+No elimines `~/srv/hydronova/prod/postgres`. El volumen Docker
+`hydronova-infrastructure_postgres_data` creado por un intento anterior queda
+sin uso y se puede dejar ahí.
 
 En las siguientes actualizaciones basta con volver a ejecutar
 `bash deploy-vps.sh`. El script:
