@@ -93,8 +93,10 @@ orígenes HTTPS reales de Azure Static Web Apps:
 ```env
 CADDY_PUBLIC_IP=13.140.72.141
 GATEWAY_CORS_ORIGIN_0=https://proud-mud-004ee1d10.5.azurestaticapps.net
-GATEWAY_CORS_ORIGIN_1=https://<dominio-frontend-admin>
+CORS_ALLOWED_ORIGINS=
 ```
+
+En producción deja `CORS_ALLOWED_ORIGINS` vacío. No uses `*`, porque el gateway lo interpreta como permiso para cualquier origen.
 
 El script usa el nombre de proyecto Compose `prod` para reconciliar los
 contenedores existentes bajo ese proyecto. Con `--remove-orphans` retira los
