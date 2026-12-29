@@ -76,6 +76,7 @@ vez el checkout de infraestructura y ejecuta el script:
 
 ```bash
 cd ~/srv/hydronova/prod/hydronova-infrastructure
+git remote set-url origin git@github.com:hydronova-estefano/hydronova-infrastructure.git
 git pull --ff-only origin main
 bash deploy-vps.sh
 ```
@@ -83,8 +84,8 @@ bash deploy-vps.sh
 En las siguientes actualizaciones basta con volver a ejecutar
 `bash deploy-vps.sh`. El script:
 
-- actualiza los repos de servicios y el repo de infraestructura mediante
-  `git pull --ff-only`;
+- convierte los remotos `origin` de los repos de servicios a SSH y luego los
+  actualiza mediante `git pull --ff-only`;
 - se detiene si encuentra cambios locales en archivos versionados de los
   servicios;
 - permite conservar un cambio local en `docker-compose.local.yml`, ya que el
@@ -97,6 +98,12 @@ La base de datos permanece en el volumen `postgres_data`. No ejecutes
 `docker compose down -v` durante una actualización. Las migraciones EF Core
 existentes se aplican cuando los servicios correspondientes arrancan.
 
-Los repos de aplicación deben tener su rama de despliegue configurada con un
-upstream Git, normalmente `origin/main`. El script usa esa configuración y
-solo permite actualizaciones fast-forward.
+La primera vez, el checkout de infraestructura debe cambiarse a SSH con el
+comando anterior, porque el script nuevo todavía no está disponible antes de
+ese primer pull. La llave SSH pública del VPS debe estar agregada a una cuenta
+de GitHub con acceso de lectura a todos estos repositorios.
+
+En las siguientes ejecuciones, el script ajusta automáticamente los remotos
+`origin` de los repos hermanos a SSH. Los repos de aplicación deben tener su
+rama de despliegue configurada con un upstream Git, normalmente `origin/main`.
+El script usa esa configuración y solo permite actualizaciones fast-forward.
