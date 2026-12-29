@@ -35,12 +35,22 @@ if [[ ! -f "$ENV_FILE" ]]; then
   exit 1
 fi
 
-echo "Checking repositories..."
+echo "Configuring SSH remotes and checking repositories..."
 for repo in "${REPOSITORIES[@]}"; do
   if [[ ! -e "$repo/.git" ]]; then
     echo "Error: expected Git repository is missing at $repo"
     exit 1
   fi
+
+  if ! git -C "$repo" remote get-url origin >/dev/null 2>&1; then
+    echo "Error: origin remote is missing for $repo"
+    exit 1
+  fi
+
+  repo_name="$(basename "$repo")"
+  ssh_url="git@github.com:hydronova-estefano/$repo_name.git"
+  git -C "$repo" remote set-url origin "$ssh_url"
+  echo "-> $repo_name uses GitHub SSH"
 
   if [[ "$repo" == "$INFRA_DIR" ]]; then
     # The VPS may keep its hand-edited local Compose file. This deploy uses
