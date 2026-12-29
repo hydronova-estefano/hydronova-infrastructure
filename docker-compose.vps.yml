@@ -12,7 +12,7 @@ services:
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - ../postgres:/var/lib/postgresql/data
       - ./infraestructure/postgres-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:?POSTGRES_USER is required} -d ${POSTGRES_DB:-hydroponics}"]
@@ -124,5 +124,3 @@ services:
       api-gateway:
         condition: service_started
 
-volumes:
-  postgres_data:
