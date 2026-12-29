@@ -1,20 +1,18 @@
 # Smart Hydroponic Backbone
 
-Este repositorio contiene la orquestación local. Cada carpeta de aplicación se
-publica como un repositorio independiente y debe clonarse como carpeta hermana
-con el nombre indicado en el `docker-compose.yml` para conservar sus contextos
-de compilación.
+Este repositorio contiene la orquestación y configuración de despliegue. Los
+servicios de aplicación viven en repositorios independientes y se mantienen
+como carpetas hermanas del checkout de infraestructura.
 
-`hydronova-api-gateway` es el único backend publicado por el Compose raíz.
-DeviceService y TelemetryService solamente exponen el puerto `8080` dentro de la
-red privada de Docker. Cloudflared también apunta exclusivamente al gateway.
+El Compose general conserva el flujo local completo. Para el VPS con repositorios
+separados y sin los frontends en disco, usa `docker-compose.vps.yml` y el script
+`deploy-vps.sh`.
 
 ## Configuración local completa
 
-El `docker-compose.yml` raíz carga automáticamente el archivo `.env` ubicado
-en esta carpeta. Este archivo contiene configuración local y secretos, y está
-excluido de Git. `.env.example` documenta todas las variables requeridas sin
-publicar sus valores.
+El Compose general carga el archivo `.env` ubicado en la carpeta del proyecto.
+Ese archivo contiene configuración local y secretos, y debe quedar excluido de
+Git. `.env.example` documenta las variables sin publicar sus valores.
 
 Para preparar otro equipo:
 
@@ -25,54 +23,80 @@ docker compose config
 docker compose up --build -d
 ```
 
-El gateway queda disponible localmente en `http://localhost:8080`. Para depurar
-los servicios internos directamente desde el host, añade el archivo de
-desarrollo:
+El gateway queda disponible localmente en `http://localhost:8080`. Para una
+ejecución local con Cloudflared y puertos de desarrollo, usa el Compose local:
 
 ```powershell
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build -d
+docker compose -f docker-compose.local.yml up --build -d
 ```
 
-El Compose falla de forma explícita si falta una credencial obligatoria.
-Actualmente los tres valores de contraseña de base de datos deben coincidir
-porque todos los servicios utilizan el mismo usuario PostgreSQL. Cuando se
-creen roles separados, podrán administrarse de forma independiente.
+Los servicios con Compose propio también pueden ejecutarse de forma
+independiente. Por ejemplo, DeviceService puede reutilizar el `.env` raíz o
+tener uno propio. En ambos casos, los secretos reales permanecen fuera de Git.
 
-## Ejecutar un proyecto de forma independiente
+Las variables `VITE_*` y `EXPO_PUBLIC_*` son configuración pública incluida
+en el bundle. No deben contener contraseñas ni API keys.
 
-Los servicios con Compose propio aceptan dos modalidades:
-
-1. Reutilizar la configuración local de esta carpeta:
-
-   ```powershell
-   cd DeviceService
-   docker compose --env-file ..\.env up --build
-   ```
-
-2. Crear un `.env` exclusivo para el proyecto:
-
-   ```powershell
-   cd DeviceService
-   Copy-Item .env.example .env
-   # Completa los valores vacíos y ejecuta Docker Compose.
-   docker compose up --build
-   ```
-
-Los archivos `.env.example` son contratos de configuración y sí pueden
-versionarse. Los `.env` con valores reales nunca deben añadirse a Git.
-
-Los frontends y la aplicación móvil ya incluyen sus propios ejemplos. Las
-variables `VITE_*` y `EXPO_PUBLIC_*` son configuración pública incluida en el
-bundle y no deben utilizarse para contraseñas o API keys.
-
-El gateway usa `AUTH_MODE=Clerk`: valida los session tokens enviados por mobile
-y FrontendUserSPA, y deriva `ownerUserId` del claim firmado `sub`.
-`CLERK_AUTHORITY` es obligatorio; `CLERK_AUDIENCE` y la validación de `azp` son
-opcionales para los session tokens predeterminados de Clerk.
+El gateway usa `AUTH_MODE=Clerk` en el Compose general. Valida los session
+tokens enviados por mobile y FrontendUserSPA, y deriva `ownerUserId` del claim
+firmado `sub`. `CLERK_AUTHORITY` es obligatorio. `CLERK_AUDIENCE` y la
+validación de `azp` son opcionales para los session tokens predeterminados de
+Clerk.
 
 El firmware ESP32 no consume variables de Docker. Sus credenciales se
 aprovisionan por BLE o mediante su configuración local ignorada.
 
-El simulador `python-fake-esp32` tampoco forma parte del Compose raíz. Mantiene
-su propia configuración en `python-fake-esp32/.env`, creada a partir de su
-`.env.example`, para que pueda ejecutarse y probarse de manera independiente.
+El simulador `python-fake-esp32` tampoco forma parte del Compose. Mantiene su
+propia configuración local fuera de Git.
+
+## Despliegue del VPS
+
+La carpeta del VPS debe tener esta disposición:
+
+```text
+prod/
+  .env
+  hydronova-infrastructure/
+  hydronova-api-gateway/
+  hydronova-device-service/
+  hydronova-telemetry-service/
+  hydronova-telemetry-worker/
+```
+
+El archivo `.env` vive en `prod/.env`, fuera de Git. El Compose para VPS usa
+contextos relativos a `hydronova-infrastructure` y conserva PostgreSQL en un
+volumen Docker persistente.
+
+El Compose de VPS despliega PostgreSQL, DeviceService, TelemetryService, el API
+Gateway, el worker horario y Cloudflared. No construye los frontends, porque no
+están en la estructura de carpetas actual del VPS.
+
+Una vez que esta actualización esté disponible en GitHub, actualiza por primera
+vez el checkout de infraestructura y ejecuta el script:
+
+```bash
+cd ~/srv/hydronova/prod/hydronova-infrastructure
+git pull --ff-only origin main
+bash deploy-vps.sh
+```
+
+En las siguientes actualizaciones basta con volver a ejecutar
+`bash deploy-vps.sh`. El script:
+
+- actualiza los repos de servicios y el repo de infraestructura mediante
+  `git pull --ff-only`;
+- se detiene si encuentra cambios locales en archivos versionados de los
+  servicios;
+- permite conservar un cambio local en `docker-compose.local.yml`, ya que el
+  despliegue usa `docker-compose.vps.yml`;
+- usa `prod/.env` sin copiarlo al repositorio;
+- valida el Compose, construye servicios desde sus repos y actualiza los
+  contenedores sin eliminar volúmenes.
+
+La base de datos permanece en el volumen `postgres_data`. No ejecutes
+`docker compose down -v` durante una actualización. Las migraciones EF Core
+existentes se aplican cuando los servicios correspondientes arrancan.
+
+Los repos de aplicación deben tener su rama de despliegue configurada con un
+upstream Git, normalmente `origin/main`. El script usa esa configuración y
+solo permite actualizaciones fast-forward.
