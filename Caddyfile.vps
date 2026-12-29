@@ -1,3 +1,7 @@
+{
+    default_sni {$CADDY_PUBLIC_IP}
+}
+
 {$CADDY_PUBLIC_IP} {
     encode zstd gzip
 
