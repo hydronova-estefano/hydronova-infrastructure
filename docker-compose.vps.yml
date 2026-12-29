@@ -1,0 +1,128 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: hydroponics-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: "${POSTGRES_USER:?POSTGRES_USER is required}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"
+      POSTGRES_DB: "${POSTGRES_DB:-hydroponics}"
+      DEVICE_DB_NAME: "${DEVICE_DB_NAME:-devices_db}"
+      TELEMETRY_DB_NAME: "${TELEMETRY_DB_NAME:-telemetry_db}"
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infraestructure/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:?POSTGRES_USER is required} -d ${POSTGRES_DB:-hydroponics}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  device-service:
+    build:
+      context: ../hydronova-device-service
+      dockerfile: Dockerfile
+    expose:
+      - "8080"
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: "http://0.0.0.0:8080"
+      Database__Host: postgres
+      Database__Port: "5432"
+      Database__Name: "${DEVICE_DB_NAME:-devices_db}"
+      Database__Username: "${DEVICE_DB_USERNAME:?DEVICE_DB_USERNAME is required}"
+      Database__Password: "${DEVICE_DB_PASSWORD:?DEVICE_DB_PASSWORD is required}"
+      AdminAccess__Password: "${DEVICE_ADMIN_PASSWORD:?DEVICE_ADMIN_PASSWORD is required}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  telemetry-service:
+    build:
+      context: ../hydronova-telemetry-service
+      dockerfile: Dockerfile
+    expose:
+      - "8080"
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: "http://0.0.0.0:8080"
+      Database__Host: postgres
+      Database__Port: "5432"
+      Database__Name: "${TELEMETRY_DB_NAME:-telemetry_db}"
+      Database__Username: "${TELEMETRY_DB_USERNAME:?TELEMETRY_DB_USERNAME is required}"
+      Database__Password: "${TELEMETRY_DB_PASSWORD:?TELEMETRY_DB_PASSWORD is required}"
+      DeviceAuth__BaseUrl: "http://device-service:8080"
+      DeviceAuth__TimeoutSeconds: "10"
+      DeviceAuth__CacheMinutes: "30"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      device-service:
+        condition: service_started
+
+  api-gateway:
+    build:
+      context: ../hydronova-api-gateway
+      dockerfile: Dockerfile
+    container_name: hydronova-api-gateway
+    expose:
+      - "8080"
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: "http://0.0.0.0:8080"
+      Auth__Mode: "${AUTH_MODE:-Clerk}"
+      Auth__Clerk__Authority: "${CLERK_AUTHORITY:?CLERK_AUTHORITY is required}"
+      Auth__Clerk__Audience: "${CLERK_AUDIENCE:-}"
+      Auth__Clerk__AuthorizedParty: "${CLERK_AUTHORIZED_PARTIES:-}"
+      AdminAccess__Password: "${DEVICE_ADMIN_PASSWORD:?DEVICE_ADMIN_PASSWORD is required}"
+      CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS:-*}"
+      Cors__AllowedOrigins__0: "${GATEWAY_CORS_ORIGIN_0:-http://localhost:5173}"
+      Cors__AllowedOrigins__1: "${GATEWAY_CORS_ORIGIN_1:-http://localhost:5501}"
+      ReverseProxy__Clusters__device-service__Destinations__primary__Address: "http://device-service:8080/"
+      ReverseProxy__Clusters__telemetry-service__Destinations__primary__Address: "http://telemetry-service:8080/"
+    depends_on:
+      device-service:
+        condition: service_started
+      telemetry-service:
+        condition: service_started
+
+  worker-telemetry-aggregator:
+    build:
+      context: ../hydronova-telemetry-worker
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      DOTNET_ENVIRONMENT: Production
+      Database__Host: postgres
+      Database__Port: "5432"
+      Database__Name: "${TELEMETRY_DB_NAME:-telemetry_db}"
+      Database__Username: "${TELEMETRY_DB_USERNAME:?TELEMETRY_DB_USERNAME is required}"
+      Database__Password: "${TELEMETRY_DB_PASSWORD:?TELEMETRY_DB_PASSWORD is required}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      device-service:
+        condition: service_started
+      telemetry-service:
+        condition: service_started
+
+  cloudflared-gateway:
+    image: cloudflare/cloudflared:latest
+    container_name: hydronova-cloudflared-gateway
+    restart: unless-stopped
+    command:
+      - tunnel
+      - --no-autoupdate
+      - --url
+      - http://api-gateway:8080
+    depends_on:
+      api-gateway:
+        condition: service_started
+
+volumes:
+  postgres_data:
