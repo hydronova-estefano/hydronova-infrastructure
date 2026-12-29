@@ -81,6 +81,7 @@ done
 
 COMPOSE=(
   docker compose
+  --project-name prod
   --project-directory "$INFRA_DIR"
   --env-file "$ENV_FILE"
   --file "$COMPOSE_FILE"
@@ -100,17 +101,17 @@ echo "Building backend services..."
 
 echo
 echo "Pulling runtime images..."
-"${COMPOSE[@]}" pull postgres cloudflared-gateway
+"${COMPOSE[@]}" pull postgres caddy
 
 echo
 echo "Starting updated services..."
-"${COMPOSE[@]}" up -d --no-build \
+"${COMPOSE[@]}" up -d --no-build --remove-orphans \
   postgres \
   device-service \
   telemetry-service \
   api-gateway \
   worker-telemetry-aggregator \
-  cloudflared-gateway
+  caddy
 
 echo
 echo "Current service status:"

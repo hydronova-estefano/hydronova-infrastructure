@@ -111,16 +111,28 @@ services:
       telemetry-service:
         condition: service_started
 
-  cloudflared-gateway:
-    image: cloudflare/cloudflared:latest
-    container_name: hydronova-cloudflared-gateway
+  caddy:
+    image: caddy:2-alpine
+    container_name: hydronova-caddy
     restart: unless-stopped
-    command:
-      - tunnel
-      - --no-autoupdate
-      - --url
-      - http://api-gateway:8080
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+      - "8081:8081"
+    environment:
+      CADDY_PUBLIC_IP: "${CADDY_PUBLIC_IP:?CADDY_PUBLIC_IP is required}"
+    volumes:
+      - ./Caddyfile.vps:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
     depends_on:
       api-gateway:
         condition: service_started
+      telemetry-service:
+        condition: service_started
+
+volumes:
+  caddy_data:
+  caddy_config:
 

@@ -69,9 +69,14 @@ contextos relativos a `hydronova-infrastructure` y monta el directorio existente
 estaban en el VPS.
 
 El Compose de VPS despliega PostgreSQL, DeviceService, TelemetryService, el API
-Gateway, el worker horario y Cloudflared. No construye los frontends, porque no
-están en la estructura de carpetas actual del VPS.
+Gateway, el worker horario y Caddy. No construye los frontends, porque se alojan
+en Azure Static Web Apps.
 
+Caddy escucha en los puertos 80, 443 y 8081. El API Gateway queda detrás de
+Caddy. Para HTTPS en la IP pública del VPS, Caddy solicita un certificado
+ACME de perfil `shortlived`, que dura unos seis días y se renueva automáticamente.
+Define `CADDY_PUBLIC_IP` en `prod/.env` y permite 80/tcp y 443/tcp en el firewall
+del VPS y del proveedor. El puerto 8081 conserva la ruta HTTP de telemetría.
 Una vez que esta actualización esté disponible en GitHub, actualiza por primera
 vez el checkout de infraestructura y ejecuta el script:
 
@@ -82,28 +87,29 @@ git pull --ff-only origin main
 bash deploy-vps.sh
 ```
 
-En una instalación que ya tenga un contenedor PostgreSQL llamado
-`hydroponics-postgres`, primero actualiza el checkout para recibir el Compose
-que monta `../postgres`, y luego detén y elimina solo el contenedor antiguo.
-Los datos permanecen en el directorio montado `prod/postgres`:
+Antes de ejecutar el despliegue, agrega al `.env` existente la IP pública y los
+orígenes HTTPS reales de Azure Static Web Apps:
 
-```bash
-cd ~/srv/hydronova/prod/hydronova-infrastructure
-git pull --ff-only origin main
-docker stop hydroponics-postgres
-docker rm hydroponics-postgres
-bash ./deploy-vps.sh
+```env
+CADDY_PUBLIC_IP=13.140.72.141
+GATEWAY_CORS_ORIGIN_0=https://proud-mud-004ee1d10.5.azurestaticapps.net
+GATEWAY_CORS_ORIGIN_1=https://<dominio-frontend-admin>
 ```
 
-No elimines `~/srv/hydronova/prod/postgres`. El volumen Docker
-`hydronova-infrastructure_postgres_data` creado por un intento anterior queda
-sin uso y se puede dejar ahí.
-
+El script usa el nombre de proyecto Compose `prod` para reconciliar los
+contenedores existentes bajo ese proyecto. Con `--remove-orphans` retira los
+servicios que ya no están en el Compose VPS, incluido Cloudflared y frontends
+locales. No ejecuta `down -v` ni elimina `prod/postgres`. El volumen
+`hydronova-infrastructure_postgres_data` creado por el intento anterior queda
+sin uso.
 En las siguientes actualizaciones basta con volver a ejecutar
 `bash deploy-vps.sh`. El script:
 
 - convierte los remotos `origin` de los repos de servicios a SSH y luego los
   actualiza mediante `git pull --ff-only`;
+- usa el proyecto Compose `prod` para reemplazar el stack existente y elimina
+  servicios huérfanos sin borrar los volúmenes;
+- inicia Caddy en vez de Cloudflared;
 - se detiene si encuentra cambios locales en archivos versionados de los
   servicios;
 - permite conservar un cambio local en `docker-compose.local.yml`, ya que el
