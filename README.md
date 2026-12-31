@@ -70,13 +70,16 @@ estaban en el VPS.
 
 El Compose de VPS despliega PostgreSQL, DeviceService, TelemetryService, el API
 Gateway, el worker horario y Caddy. No construye los frontends, porque se alojan
-en Azure Static Web Apps.
+en Azure Static Web Apps. Caddy reenvía las rutas públicas al gateway. El ESP32
+usa una API key propia como Bearer token, sin iniciar sesión con Clerk.
 
-Caddy escucha en los puertos 80, 443 y 8081. El API Gateway queda detrás de
-Caddy. Para HTTPS en la IP pública del VPS, Caddy solicita un certificado
-ACME de perfil `shortlived`, que dura unos seis días y se renueva automáticamente.
-Define `CADDY_PUBLIC_IP` en `prod/.env` y permite 80/tcp y 443/tcp en el firewall
-del VPS y del proveedor. El puerto 8081 conserva la ruta HTTP de telemetría.
+Caddy escucha en los puertos 80 y 443. El API Gateway queda detrás de Caddy.
+Para HTTPS en la IP pública del VPS, Caddy solicita un certificado ACME de
+perfil `shortlived`, que dura unos seis días y se renueva automáticamente.
+Define `CADDY_PUBLIC_IP` en `prod/.env` y permite 80/tcp y 443/tcp en el
+firewall del VPS y del proveedor. La telemetría de ESP32 entra por
+`POST /api/v1/telemetry` en el gateway. El puerto 8081 ya no se publica ni
+expone TelemetryService directamente.
 Una vez que esta actualización esté disponible en GitHub, actualiza por primera
 vez el checkout de infraestructura y ejecuta el script:
 
