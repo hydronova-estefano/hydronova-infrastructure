@@ -119,7 +119,6 @@ services:
       - "80:80"
       - "443:443"
       - "443:443/udp"
-      - "8081:8081"
     environment:
       CADDY_PUBLIC_IP: "${CADDY_PUBLIC_IP:?CADDY_PUBLIC_IP is required}"
     volumes:
@@ -128,8 +127,6 @@ services:
       - caddy_config:/config
     depends_on:
       api-gateway:
-        condition: service_started
-      telemetry-service:
         condition: service_started
 
 volumes:
