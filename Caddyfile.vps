@@ -11,20 +11,7 @@
         }
     }
 
-    @iotIngestion {
-        method POST
-        path /api/telemetry/ingest
-    }
-
-    handle @iotIngestion {
-        reverse_proxy telemetry-service:8080
-    }
-
     handle {
         reverse_proxy api-gateway:8080
     }
-}
-
-:8081 {
-    reverse_proxy telemetry-service:8080
 }
