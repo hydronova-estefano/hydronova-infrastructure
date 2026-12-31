@@ -99,7 +99,7 @@ CORS_ALLOWED_ORIGINS=
 
 El origen del portal admin debe coincidir con el dominio real que Azure Static Web Apps muestre para esa aplicación. El valor de ejemplo `icy-river-0d1a8ce10.5.azurestaticapps.net` se deriva del nombre del workflow y debes verificarlo en Azure antes de desplegar. En producción deja `CORS_ALLOWED_ORIGINS` vacío. No uses `*`, porque el gateway lo interpreta como permiso para cualquier origen.
 
-El panel admin usa Clerk por separado desde el mismo gateway. En Clerk, configura el claim de sesión `role` con `{{user.public_metadata.role}}` y asigna `{"role":"admin"}` en `publicMetadata` únicamente a las cuentas administradoras. El gateway solo inyecta el secreto interno de DeviceService cuando valida ese claim. En GitHub Actions del repo admin configura la variable pública `VITE_CLERK_PUBLISHABLE_KEY` con la publishable key de esa instancia. Nunca agregues la contraseña administrativa al frontend ni a variables `VITE_*`.
+El panel admin usa Clerk por separado desde el mismo gateway. En Clerk, configura el claim de sesión `role` con `{{user.public_metadata.role}}` y asigna `{"role":"admin"}` en `publicMetadata` únicamente a las cuentas administradoras. El gateway solo inyecta el secreto interno de DeviceService cuando valida ese claim. El workflow de despliegue del repo admin ya usa la misma publishable key de la instancia Clerk que el portal cliente. Nunca agregues la contraseña administrativa al frontend ni a variables `VITE_*`.
 
 El script usa el nombre de proyecto Compose `prod` para reconciliar los
 contenedores existentes bajo ese proyecto. Con `--remove-orphans` retira los
