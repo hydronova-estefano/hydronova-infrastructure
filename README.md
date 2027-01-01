@@ -96,13 +96,13 @@ orígenes HTTPS reales de Azure Static Web Apps:
 ```env
 CADDY_PUBLIC_IP=13.140.72.141
 GATEWAY_CORS_ORIGIN_0=https://proud-mud-004ee1d10.5.azurestaticapps.net
-GATEWAY_CORS_ORIGIN_1=https://icy-river-0d1a8ce10.5.azurestaticapps.net
+GATEWAY_CORS_ORIGIN_1=https://icy-river-0d1a8ce10.6.azurestaticapps.net
 CORS_ALLOWED_ORIGINS=
 ```
 
-El origen del portal admin debe coincidir con el dominio real que Azure Static Web Apps muestre para esa aplicación. El valor de ejemplo `icy-river-0d1a8ce10.5.azurestaticapps.net` se deriva del nombre del workflow y debes verificarlo en Azure antes de desplegar. En producción deja `CORS_ALLOWED_ORIGINS` vacío. No uses `*`, porque el gateway lo interpreta como permiso para cualquier origen.
+El origen del portal admin debe coincidir exactamente con el dominio que muestra Azure Static Web Apps. El origen conocido del portal admin es `https://icy-river-0d1a8ce10.6.azurestaticapps.net`. En producción deja `CORS_ALLOWED_ORIGINS` vacío. No uses `*`, porque el gateway lo interpreta como permiso para cualquier origen.
 
-El panel admin usa Clerk por separado desde el mismo gateway. En Clerk, configura el claim de sesión `role` con `{{user.public_metadata.role}}` y asigna `{"role":"admin"}` en `publicMetadata` únicamente a las cuentas administradoras. El gateway solo inyecta el secreto interno de DeviceService cuando valida ese claim. El workflow de despliegue del repo admin ya usa la misma publishable key de la instancia Clerk que el portal cliente. Nunca agregues la contraseña administrativa al frontend ni a variables `VITE_*`.
+El panel admin usa Clerk por separado desde el mismo gateway. El gateway consulta la lista de usuarios de Clerk mediante su Backend API. Agrega `CLERK_SECRET_KEY` al archivo `prod/.env` usando la secret key de la misma instancia Clerk que usa el panel. Esta clave es exclusivamente del servidor y nunca debe estar en una variable `VITE_*` ni en Azure Static Web Apps. En Clerk, configura el claim de sesión `role` con `{{user.public_metadata.role}}` y asigna `{"role":"admin"}` en `publicMetadata` únicamente a las cuentas administradoras. El gateway solo inyecta el secreto interno de DeviceService cuando valida ese claim. El workflow de despliegue del repo admin ya usa la misma publishable key de la instancia Clerk que el portal cliente. Nunca agregues la contraseña administrativa al frontend ni a variables `VITE_*`.
 
 El script usa el nombre de proyecto Compose `prod` para reconciliar los
 contenedores existentes bajo ese proyecto. Con `--remove-orphans` retira los
